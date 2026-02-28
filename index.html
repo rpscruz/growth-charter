@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Growth Chart Calculator</title>
+    <script src="https://cdn.tailwindcss.com/"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/hammerjs@2.0.8"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-zoom@2.0.1"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Quicksand', sans-serif; }
+        .chart-wrapper { position: relative; height: 280px; width: 100%; }
+        canvas { cursor: crosshair; }
+        .gender-transition { transition: all 0.5s ease-in-out; }
+        .palette-btn { transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+        .active-boy { background-color: #e0f2fe; border-color: #7dd3fc; color: #0369a1; }
+        .active-girl { background-color: #fce7f3; border-color: #f9a8d4; color: #be123c; }
+        
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 10px; }
+    </style>
+</head>
+<body id="body-bg" class="bg-slate-50 text-slate-800 min-h-screen gender-transition">
+
+    <div class="max-w-7xl mx-auto px-4 py-8">
+        <header class="mb-8 text-center">
+            <h1 class="text-4xl font-bold tracking-tight text-slate-800">Growth <span class="text-slate-400 font-light">Chart Calculator</span></h1>
+            <p class="text-slate-500 mt-2 font-medium">WHO Reference Standards (0-19 Years)</p>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <aside class="lg:col-span-4 space-y-4">
+                <div class="bg-white/80 backdrop-blur-md p-6 rounded-[2rem] shadow-xl shadow-slate-200/50 border border-white">
+                    <h2 class="text-xs font-bold uppercase tracking-widest text-slate-400 mb-6 flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-indigo-400"></span>
+                        Measurement Deck
+                    </h2>
+                    
+                    <div class="space-y-4">
+                        <div class="flex gap-2 p-1 bg-slate-100/50 rounded-2xl">
+                            <button onclick="setGender('boys')" id="btn-boys" class="palette-btn flex-1 py-2 rounded-xl font-bold text-xs active-boy">Boy</button>
+                            <button onclick="setGender('girls')" id="btn-girls" class="palette-btn flex-1 py-2 rounded-xl font-bold text-xs text-slate-400">Girl</button>
+                        </div>
+
+                        <div class="bg-slate-50/50 p-3 rounded-2xl border border-slate-100">
+                            <label class="text-[10px] font-bold text-slate-400 uppercase ml-1 mb-1 block">Current Age</label>
+                            <div class="flex items-center gap-4">
+                                <div class="flex-1">
+                                    <label for="ageYears" class="text-[9px] font-bold text-slate-400 uppercase block mb-1">Year</label>
+                                    <input type="number" id="ageYears" min="0" max="19" value="5" oninput="calculate()" class="w-full p-2 rounded-xl border border-slate-200 bg-white font-bold text-slate-700">
+                                </div>
+                                <div class="flex-1">
+                                    <label for="ageMonths" class="text-[9px] font-bold text-slate-400 uppercase block mb-1">Month</label>
+                                    <input type="number" id="ageMonths" min="0" max="11" value="0" oninput="calculate()" class="w-full p-2 rounded-xl border border-slate-200 bg-white font-bold text-slate-700">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="text-[10px] font-bold text-slate-400 uppercase ml-1 mb-1 block">Height (cm)</label>
+                                <input type="number" id="height" step="0.1" placeholder="0.0" oninput="calculate()" class="w-full p-3 rounded-xl border border-slate-200 bg-white font-bold text-slate-700">
+                            </div>
+                            <div>
+                                <label class="text-[10px] font-bold text-slate-400 uppercase ml-1 mb-1 block">Weight (kg)</label>
+                                <input type="number" id="weight" step="0.1" placeholder="0.0" oninput="calculate()" class="w-full p-3 rounded-xl border border-slate-200 bg-white font-bold text-slate-700">
+                            </div>
+                        </div>
+
+                        <div class="space-y-2 pt-2 border-t border-slate-100">
+                            <div id="hfa-status" class="flex justify-between items-center p-3 bg-slate-50 rounded-xl transition-colors">
+                                <span class="text-[11px] font-bold text-slate-500 uppercase">Height-for-Age</span>
+                                <span class="status-val text-xs font-black text-slate-400">--</span>
+                            </div>
+                            <div id="wfa-status" class="flex justify-between items-center p-3 bg-slate-50 rounded-xl transition-colors">
+                                <span class="text-[11px] font-bold text-slate-500 uppercase">Weight-for-Age</span>
+                                <span class="status-val text-xs font-black text-slate-400">--</span>
+                            </div>
+                            <div id="wfh-status" class="flex justify-between items-center p-3 bg-slate-50 rounded-xl transition-colors">
+                                <span class="text-[11px] font-bold text-slate-500 uppercase">Weight-for-Height</span>
+                                <span class="status-val text-xs font-black text-slate-400">--</span>
+                            </div>
+                            <div id="bmi-status" class="flex justify-between items-center p-3 bg-slate-50 rounded-xl transition-colors">
+                                <span class="text-[11px] font-bold text-slate-500 uppercase">BMI-for-Age</span>
+                                <div class="text-right">
+                                    <div class="bmi-num text-xs font-black text-slate-700 leading-none">--</div>
+                                    <div class="status-val text-[9px] font-bold text-slate-400 uppercase">--</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </aside>
+
+            <main class="lg:col-span-8 grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="bg-white p-5 rounded-[2rem] shadow-sm border border-slate-50">
+                    <div class="flex justify-between items-center mb-2">
+                        <h3 class="text-xs font-black text-slate-700 uppercase tracking-tighter">Height-for-Age</h3>
+                        <button onclick="resetZoom(heightChart)" class="text-[9px] font-bold text-slate-300">Reset</button>
+                    </div>
+                    <div class="chart-wrapper"><canvas id="heightChart"></canvas></div>
+                </div>
+
+                <div class="bg-white p-5 rounded-[2rem] shadow-sm border border-slate-50">
+                    <div class="flex justify-between items-center mb-2">
+                        <h3 class="text-xs font-black text-slate-700 uppercase tracking-tighter">Weight-for-Age</h3>
+                        <button onclick="resetZoom(weightChart)" class="text-[9px] font-bold text-slate-300">Reset</button>
+                    </div>
+                    <div class="chart-wrapper"><canvas id="weightChart"></canvas></div>
+                </div>
+
+                <div class="bg-white p-5 rounded-[2rem] shadow-sm border border-slate-50">
+                    <div class="flex justify-between items-center mb-2">
+                        <h3 class="text-xs font-black text-slate-700 uppercase tracking-tighter">Weight-for-Height</h3>
+                        <button onclick="resetZoom(wfhChart)" class="text-[9px] font-bold text-slate-300">Reset</button>
+                    </div>
+                    <div class="chart-wrapper"><canvas id="wfhChart"></canvas></div>
+                </div>
+
+                <div class="bg-white p-5 rounded-[2rem] shadow-sm border border-slate-50">
+                    <div class="flex justify-between items-center mb-2">
+                        <h3 class="text-xs font-black text-slate-700 uppercase tracking-tighter">BMI-for-Age</h3>
+                        <button onclick="resetZoom(bmiChart)" class="text-[9px] font-bold text-slate-300">Reset</button>
+                    </div>
+                    <div class="chart-wrapper"><canvas id="bmiChart"></canvas></div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script>
+        const ageLabels = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19];
+        const heightRange = Array.from({length: 16}, (_, i) => 45 + (i * 5));
+
+        const palettes = {
+            boys: {
+                main: '#0ea5e9', bg: '#f0f9ff', btn: 'active-boy',
+                chart: { median: '#0284c7', sd1: '#334155', sd2: '#1e293b', patient: '#0c4a6e' }
+            },
+            girls: {
+                main: '#f43f5e', bg: '#fff1f2', btn: 'active-girl',
+                chart: { median: '#e11d48', sd1: '#334155', sd2: '#1e293b', patient: '#881337' }
+            }
+        };
+
+        const dataset = {
+            boys: {
+                height: {
+                    median: [49.9, 75.7, 87.1, 96.1, 103.3, 110.0, 116.0, 121.7, 127.3, 132.6, 137.8, 143.5, 149.7, 156.7, 163.9, 170.1, 175.0, 177.8, 179.7, 180.8],
+                    p2sd: [53.7, 80.0, 92.5, 102.7, 110.7, 118.2, 124.9, 131.2, 137.4, 143.3, 149.2, 155.6, 162.7, 170.5, 178.4, 185.3, 190.6, 193.8, 196.1, 197.6],
+                    m2sd: [46.1, 71.3, 81.7, 89.4, 95.9, 101.8, 107.1, 112.1, 117.1, 122.0, 126.4, 131.3, 136.7, 143.0, 149.4, 154.9, 159.4, 161.8, 163.3, 164.1]
+                },
+                weight: {
+                    median: [3.3, 9.6, 12.2, 14.3, 16.3, 18.3, 20.5, 22.9, 25.4, 28.1, 31.2, 35.3, 40.0, 45.6, 51.8, 57.9, 63.3, 67.7, 71.1, 73.5],
+                    p2sd: [4.4, 12.0, 15.6, 18.6, 21.6, 25.1, 28.9, 33.2, 38.2, 44.0, 50.4, 58.2, 67.3, 77.3, 87.3, 96.3, 104.1, 110.3, 114.9, 117.9],
+                    m2sd: [2.5, 7.8, 9.7, 11.3, 12.7, 14.1, 15.6, 17.2, 19.0, 20.8, 22.9, 25.4, 28.5, 32.2, 36.3, 40.3, 43.8, 46.5, 48.4, 49.6]
+                },
+                bmi: {
+                    median: [13.4, 16.8, 16.0, 15.6, 15.3, 15.3, 15.4, 15.6, 15.9, 16.2, 16.7, 17.3, 18.0, 18.8, 19.6, 20.5, 21.3, 22.1, 22.8, 23.4],
+                    p2sd: [18.1, 19.8, 18.8, 18.2, 17.9, 18.3, 19.1, 20.1, 21.3, 22.6, 24.1, 25.6, 27.1, 28.5, 29.8, 30.8, 31.7, 32.5, 33.1, 33.6],
+                    m2sd: [11.1, 14.4, 13.9, 13.5, 13.3, 13.0, 12.9, 12.8, 12.8, 13.0, 13.2, 13.5, 14.0, 14.4, 14.9, 15.5, 16.0, 16.5, 17.0, 17.4]
+                },
+                wfh: {
+                    median: [2.4, 3.4, 4.8, 6.4, 8.2, 10.1, 12.2, 14.2, 16.5, 18.8, 21.2, 23.8, 26.5, 29.3, 32.3, 35.5],
+                    p2sd: [3.2, 4.5, 6.2, 8.0, 10.2, 12.5, 15.0, 17.6, 20.5, 23.5, 26.7, 30.0, 33.5, 37.2, 41.2, 45.3],
+                    m2sd: [1.8, 2.6, 3.8, 5.2, 6.8, 8.4, 10.2, 12.0, 14.0, 16.2, 18.4, 20.8, 23.2, 25.8, 28.5, 31.3]
+                }
+            },
+            girls: {
+                height: {
+                    median: [49.1, 74.0, 85.7, 94.1, 101.6, 108.4, 114.6, 120.8, 126.6, 132.0, 137.5, 143.4, 149.5, 155.1, 159.8, 163.2, 165.2, 166.4, 166.8, 167.0],
+                    p2sd: [52.9, 78.1, 91.1, 100.3, 108.5, 116.3, 123.5, 130.3, 136.9, 143.1, 149.3, 156.0, 163.0, 169.5, 174.4, 177.8, 179.8, 181.0, 181.5, 181.7],
+                    m2sd: [45.4, 69.9, 80.3, 87.9, 94.7, 100.5, 105.8, 111.3, 116.3, 120.9, 125.7, 130.9, 136.0, 140.7, 145.1, 148.5, 150.7, 151.9, 152.3, 152.5]
+                },
+                weight: {
+                    median: [3.2, 8.9, 11.5, 13.9, 16.1, 18.2, 20.6, 23.5, 26.9, 30.7, 35.0, 40.1, 45.8, 51.5, 56.5, 60.5, 63.3, 65.2, 66.2, 66.8],
+                    p2sd: [4.2, 11.1, 14.8, 18.1, 21.5, 25.4, 29.9, 35.0, 41.2, 48.4, 56.2, 65.2, 74.9, 83.9, 91.1, 96.3, 99.7, 101.7, 103.0, 103.7],
+                    m2sd: [2.4, 7.1, 9.0, 10.8, 12.3, 13.7, 15.1, 16.8, 18.6, 20.8, 23.3, 26.2, 29.5, 33.1, 36.6, 39.7, 42.1, 43.8, 44.8, 45.4]
+                },
+                bmi: {
+                    median: [13.3, 16.3, 15.7, 15.4, 15.3, 15.3, 15.3, 15.6, 16.0, 16.5, 17.2, 18.0, 18.8, 19.6, 20.4, 21.1, 21.6, 22.1, 22.4, 22.7],
+                    p2sd: [17.8, 19.3, 18.6, 18.3, 18.5, 19.0, 19.9, 21.1, 22.5, 24.1, 25.7, 27.2, 28.6, 29.9, 31.0, 31.9, 32.7, 33.3, 33.8, 34.2],
+                    m2sd: [11.0, 14.0, 13.5, 13.2, 13.0, 12.8, 12.7, 12.7, 12.8, 13.0, 13.3, 13.7, 14.2, 14.7, 15.2, 15.7, 16.2, 16.6, 16.9, 17.2]
+                },
+                wfh: {
+                    median: [2.3, 3.2, 4.6, 6.2, 7.9, 9.7, 11.8, 13.8, 16.0, 18.2, 20.6, 23.1, 25.8, 28.6, 31.5, 34.6],
+                    p2sd: [3.0, 4.3, 5.9, 7.7, 9.8, 12.1, 14.6, 17.2, 20.0, 23.0, 26.2, 29.5, 33.0, 36.7, 40.5, 44.5],
+                    m2sd: [1.7, 2.4, 3.6, 5.0, 6.5, 8.1, 9.8, 11.6, 13.5, 15.6, 17.8, 20.1, 22.5, 25.0, 27.6, 30.3]
+                }
+            }
+        };
+
+        let currentGender = 'boys';
+        let heightChart, weightChart, wfhChart, bmiChart;
+
+        function createChart(id, yTitle, xTitle, xMin, xMax, yMin, yMax) {
+            const ctx = document.getElementById(id).getContext('2d');
+            const isWfh = id === 'wfhChart';
+            const xMinRange = isWfh ? 5 : 2; 
+            const yMinRange = 5; 
+
+            return new Chart(ctx, {
+                type: 'line',
+                data: {
+                    datasets: [
+                        { label: '+2 SD', data: [], pointRadius: 0, borderDash: [4, 4], borderWidth: 1.5, order: 1 },
+                        { label: '+1 SD', data: [], pointRadius: 0, borderWidth: 1.2, order: 2 },
+                        { label: 'Median', data: [], pointRadius: 0, borderWidth: 3, order: 3 },
+                        { label: '-1 SD', data: [], pointRadius: 0, borderWidth: 1.2, order: 4 },
+                        { label: '-2 SD', data: [], pointRadius: 0, borderDash: [4, 4], borderWidth: 1.5, order: 5 },
+                        { label: 'Patient', data: [], pointRadius: 6, pointHoverRadius: 8, showLine: false, zIndex: 10, order: 0 }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'nearest', axis: 'x', intersect: false },
+                    plugins: { 
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: 'rgba(30, 41, 59, 0.95)',
+                            titleFont: { size: 10, weight: 'bold' },
+                            bodyFont: { size: 12 },
+                            padding: 12,
+                            cornerRadius: 12,
+                            caretPadding: 20,
+                            itemSort: (a, b) => a.datasetIndex - b.datasetIndex,
+                            callbacks: {
+                                label: (ctx) => `${ctx.dataset.label}: ${ctx.parsed.y.toFixed(1)}`
+                            }
+                        },
+                        zoom: {
+                            limits: { 
+                                x: { min: xMin, max: xMax, minRange: xMinRange }, 
+                                y: { min: yMin, max: yMax, minRange: yMinRange } 
+                            },
+                            pan: { enabled: true, mode: 'xy' },
+                            zoom: { wheel: { enabled: true }, pinch: { enabled: true }, mode: 'xy' }
+                        }
+                    },
+                    scales: {
+                        x: { type: 'linear', min: xMin, max: xMax, grid: { display: false }, title: { display: true, text: xTitle, font: { size: 9, weight: '700' } } },
+                        y: { min: yMin, max: yMax, title: { display: true, text: yTitle, font: { size: 9, weight: '700' } } }
+                    }
+                }
+            });
+        }
+
+        // Logic to ensure patient plot is always within visible zoom window
+        function ensureVisible(chart, x, y) {
+            const xPadding = (chart.scales.x.max - chart.scales.x.min) * 0.1;
+            const yPadding = (chart.scales.y.max - chart.scales.y.min) * 0.1;
+
+            let newMinX = chart.scales.x.min;
+            let newMaxX = chart.scales.x.max;
+            let newMinY = chart.scales.y.min;
+            let newMaxY = chart.scales.y.max;
+
+            if (x < chart.scales.x.min || x > chart.scales.x.max) {
+                newMinX = x - (chart.scales.x.max - chart.scales.x.min) / 2;
+                newMaxX = x + (chart.scales.x.max - chart.scales.x.min) / 2;
+            }
+
+            if (y < chart.scales.y.min || y > chart.scales.y.max) {
+                newMinY = y - (chart.scales.y.max - chart.scales.y.min) / 2;
+                newMaxY = y + (chart.scales.y.max - chart.scales.y.min) / 2;
+            }
+
+            // Respect limits set during creation
+            const limits = chart.options.plugins.zoom.limits;
+            newMinX = Math.max(limits.x.min, newMinX);
+            newMaxX = Math.min(limits.x.max, newMaxX);
+            newMinY = Math.max(limits.y.min, newMinY);
+            newMaxY = Math.min(limits.y.max, newMaxY);
+
+            chart.zoomScale('x', { min: newMinX, max: newMaxX }, 'none');
+            chart.zoomScale('y', { min: newMinY, max: newMaxY }, 'none');
+        }
+
+        function updateCharts() {
+            const data = dataset[currentGender];
+            const p = palettes[currentGender];
+            
+            const chartMap = [
+                { chart: heightChart, metric: data.height, x: ageLabels },
+                { chart: weightChart, metric: data.weight, x: ageLabels },
+                { chart: wfhChart, metric: data.wfh, x: heightRange },
+                { chart: bmiChart, metric: data.bmi, x: ageLabels }
+            ];
+
+            chartMap.forEach(item => {
+                if (!item.chart) return;
+                const d = item.chart.data.datasets;
+                d[0].borderColor = p.chart.sd2; 
+                d[1].borderColor = p.chart.sd1; 
+                d[2].borderColor = p.chart.median; 
+                d[3].borderColor = p.chart.sd1; 
+                d[4].borderColor = p.chart.sd2; 
+                d[5].backgroundColor = p.chart.patient;
+
+                d[0].data = item.x.map((x, i) => ({ x: x, y: item.metric.p2sd[i] }));
+                d[1].data = item.x.map((x, i) => ({ x: x, y: item.metric.median[i] + (item.metric.p2sd[i] - item.metric.median[i])/2 }));
+                d[2].data = item.x.map((x, i) => ({ x: x, y: item.metric.median[i] }));
+                d[3].data = item.x.map((x, i) => ({ x: x, y: item.metric.median[i] - (item.metric.median[i] - item.metric.m2sd[i])/2 }));
+                d[4].data = item.x.map((x, i) => ({ x: x, y: item.metric.m2sd[i] }));
+                item.chart.update('none');
+            });
+        }
+
+        function interpolate(x, xArr, yArr) {
+            if (x <= xArr[0]) return yArr[0];
+            if (x >= xArr[xArr.length - 1]) return yArr[yArr.length - 1];
+            for (let i = 0; i < xArr.length - 1; i++) {
+                if (x >= xArr[i] && x <= xArr[i+1]) {
+                    const t = (x - xArr[i]) / (xArr[i+1] - xArr[i]);
+                    return yArr[i] + t * (yArr[i+1] - yArr[i]);
+                }
+            }
+            return yArr[0];
+        }
+
+        function updateBadge(id, val, m2, med, p2) {
+            const el = document.getElementById(id);
+            const valSpan = el.querySelector('.status-val');
+            const m1 = med - (med - m2)/2;
+            const p1 = med + (p2 - med)/2;
+
+            let status = "0 SD";
+            let colorClass = "text-emerald-600";
+            let bgClass = "bg-emerald-50";
+
+            if (val < m2) { status = "<-2 SD"; colorClass = "text-rose-600"; bgClass = "bg-rose-50"; }
+            else if (val < m1) { status = "-1 SD"; colorClass = "text-orange-600"; bgClass = "bg-orange-50"; }
+            else if (val > p2) { status = ">+2 SD"; colorClass = "text-amber-700"; bgClass = "bg-amber-50"; }
+            else if (val > p1) { status = "+1 SD"; colorClass = "text-sky-600"; bgClass = "bg-sky-50"; }
+
+            valSpan.innerText = status;
+            valSpan.className = `status-val text-xs font-black ${colorClass}`;
+            el.className = `flex justify-between items-center p-3 rounded-xl transition-colors ${bgClass}`;
+            
+            if (id === 'bmi-status') {
+                el.querySelector('.bmi-num').innerText = val.toFixed(1);
+            }
+        }
+
+        function calculate() {
+            const years = parseInt(document.getElementById('ageYears').value) || 0;
+            const months = parseInt(document.getElementById('ageMonths').value) || 0;
+            const age = years + (months / 12);
+            
+            const w = parseFloat(document.getElementById('weight').value);
+            const h = parseFloat(document.getElementById('height').value);
+            const data = dataset[currentGender];
+
+            if (!isNaN(h) && h > 0) {
+                heightChart.data.datasets[5].data = [{ x: age, y: h }]; 
+                heightChart.update();
+                ensureVisible(heightChart, age, h);
+                updateBadge('hfa-status', h, interpolate(age, ageLabels, data.height.m2sd), interpolate(age, ageLabels, data.height.median), interpolate(age, ageLabels, data.height.p2sd));
+            }
+
+            if (!isNaN(w) && w > 0) {
+                weightChart.data.datasets[5].data = [{ x: age, y: w }]; 
+                weightChart.update();
+                ensureVisible(weightChart, age, w);
+                updateBadge('wfa-status', w, interpolate(age, ageLabels, data.weight.m2sd), interpolate(age, ageLabels, data.weight.median), interpolate(age, ageLabels, data.weight.p2sd));
+            }
+
+            if (!isNaN(w) && !isNaN(h) && h >= 45 && h <= 120) {
+                wfhChart.data.datasets[5].data = [{ x: h, y: w }]; 
+                wfhChart.update();
+                ensureVisible(wfhChart, h, w);
+                updateBadge('wfh-status', w, interpolate(h, heightRange, data.wfh.m2sd), interpolate(h, heightRange, data.wfh.median), interpolate(h, heightRange, data.wfh.p2sd));
+            }
+
+            if (!isNaN(w) && !isNaN(h) && h > 0) {
+                const bmi = w / ((h / 100) ** 2);
+                bmiChart.data.datasets[5].data = [{ x: age, y: bmi }]; 
+                bmiChart.update();
+                ensureVisible(bmiChart, age, bmi);
+                updateBadge('bmi-status', bmi, interpolate(age, ageLabels, data.bmi.m2sd), interpolate(age, ageLabels, data.bmi.median), interpolate(age, ageLabels, data.bmi.p2sd));
+            }
+        }
+
+        function setGender(g) {
+            currentGender = g;
+            const p = palettes[g];
+            document.getElementById('body-bg').style.backgroundColor = p.bg;
+            document.querySelectorAll('.palette-btn').forEach(b => b.className = "palette-btn flex-1 py-2 rounded-xl font-bold text-xs text-slate-400");
+            document.getElementById(`btn-${g}`).className = `palette-btn flex-1 py-2 rounded-xl font-bold text-xs ${p.btn}`;
+            updateCharts();
+            calculate();
+        }
+
+        function resetZoom(chart) { chart.resetZoom(); }
+
+        window.onload = () => {
+            heightChart = createChart('heightChart', 'Ht (cm)', 'Age', 0, 19, 40, 200);
+            weightChart = createChart('weightChart', 'Wt (kg)', 'Age', 0, 19, 2, 120);
+            wfhChart = createChart('wfhChart', 'Wt (kg)', 'Ht (cm)', 45, 120, 0, 60);
+            bmiChart = createChart('bmiChart', 'BMI', 'Age', 0, 19, 10, 35);
+            setGender('boys');
+        };
+    </script>
+</body>
+</html>
